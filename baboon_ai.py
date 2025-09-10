@@ -3,12 +3,17 @@ import os
 import discord
 from openai import OpenAI
 from gif import create_gif
+import requests
+import json
+
 
 load_dotenv('var.env')
 token = os.getenv('token')
 apikey = os.getenv('apikey')
-
-
+valkey=os.getenv('valapi')
+header={
+    "Authorization" : valkey
+}
 user_histories = {}
 
 class MyClient(discord.Client):
@@ -114,6 +119,53 @@ class MyClient(discord.Client):
                 await message.channel.send(f"Deleted {amt} messages.", delete_after=10)
             else:
                 await message.channel.send("Please provide a valid number of messages to clear.")
+
+
+        elif message.content.startswith('$valinfo'):
+            
+            print('valinfo')
+            try:
+                user = message.content[len('$valinfo'):].strip().replace(" ","")
+                name=user.split('#')
+                url=f"https://api.henrikdev.xyz/valorant/v3/mmr/ap/pc/{name[0]}/{name[1]}"
+                response=requests.get(url,headers=header)
+                data=response.json()
+                if data['status']==404:
+                    await message.channel.send("Account not found. Please check the username and tag.")
+                else:
+                    if data['data']['current']['tier']['name']=='Unrated':
+                        output = (
+                        "```yaml\n"
+                        f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+                        f"Current MMR: {data['data']['current']['tier']['name']} | Games needed to get a rank: {data['data']['current']['games_needed_for_rating']}\n\n"
+                        f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n"
+                        "```")
+
+                    else:
+                        winrate=(data['data']['seasonal'][-1]['wins']/data['data']['seasonal'][-1]['games'])*100
+                        losses=data['data']['seasonal'][-1]['games']-data['data']['seasonal'][-1]['wins']
+                        output = (
+                            "```yaml\n"
+                            f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+                            f"Current MMR: {data['data']['current']['tier']['name']} | {data['data']['current']['rr']} RR\n\n"
+                            f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n\n"
+                            f"Leaderboard Placement: {data['data']['current']['leaderboard_placement']['rank']}\n\n"
+                            f"Win rate for this season: {round(winrate,1)}% | Played {data['data']['seasonal'][-1]['games']} games with {data['data']['seasonal'][-1]['wins']} wins and {losses} losses"
+                            "```"
+                        )
+                        print(data['data']['seasonal'][-1])
+                        print(data['data']['seasonal'][-1]['games'])
+                        print(data['data']['seasonal'][-1]['wins'])
+
+                    await message.channel.send(output)
+                    if data['data']['current']['tier']['id']<data['data']['peak']['tier']['id']:
+                        await message.channel.send("WASHED ALERT")
+            except Exception as e:
+                print(e)
+                await message.channel.send(f"An Error Occured! Please enter a valid input!")
+
+            
+
 
 
     
