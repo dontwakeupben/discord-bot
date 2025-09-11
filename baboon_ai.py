@@ -1,6 +1,8 @@
 from dotenv import load_dotenv
 import os
 import discord
+from discord import app_commands
+from discord.ext import commands
 from openai import OpenAI
 from gif import create_gif
 import requests
@@ -16,10 +18,23 @@ header={
 }
 user_histories = {}
 
-class MyClient(discord.Client):
+class MyBot(commands.Bot):
+
+    def __init__(self):
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.presences = True
+        super().__init__(command_prefix='/',intents=intents)
+
     async def on_ready(self):
         await self.change_presence(activity=discord.Game(name="Valorant"))
         print(f'Logged on as {self.user}!')
+        try:
+            synced = await self.tree.sync()
+            print('synced')
+        except Exception as e:
+            print(e)
+
 
 
     
@@ -34,6 +49,7 @@ class MyClient(discord.Client):
             await message.channel.send("Commands:\n$hi [message] - Chat with the bot.\n$gif - " \
             "Create a GIF from images you upload.\n" \
             "$clear [number] - Clear a number of messages from the chat.\n" \
+            "$valinfo [user] - Gets statistics of the user's Valorant account.\n"\
             "$help - Show this help message.")
 
         elif message.content.startswith('$hi'):
@@ -44,7 +60,7 @@ class MyClient(discord.Client):
 
             history = user_histories.get(user_id, [])
             if not history or history[0].get("role") != "system":
-                history = [{"role": "system", "content": "Keep your answers short and concise. Remove additional comments like 'Here you are:' or 'Let me know if you want anything else'. Give human like responses. If asked to introduce yourself, refer to yourself as OliGamerBoi, a twitch streamer. If anyone ask any questions about Ben, refuse it and say you dont talk bad about your owner. "}] + history
+                history = [{"role": "system", "content": "Keep your answers short and concise. Remove additional comments like 'Here you are:' or 'Let me know if you want anything else'. Give human like responses. If asked to introduce yourself, refer to yourself as OliGamerBoi, a twitch streamer. Have a playful tone, like youre friends with everyone."}] + history
 
             history.append({"role": "user", "content": user_message})
 
@@ -121,61 +137,147 @@ class MyClient(discord.Client):
                 await message.channel.send("Please provide a valid number of messages to clear.")
 
 
-        elif message.content.startswith('$valinfo'):
+        # elif message.content.startswith('$valinfo'):
             
-            print('valinfo')
-            try:
-                user = message.content[len('$valinfo'):].strip().replace(" ","")
-                name=user.split('#')
-                url=f"https://api.henrikdev.xyz/valorant/v3/mmr/ap/pc/{name[0]}/{name[1]}"
-                response=requests.get(url,headers=header)
-                data=response.json()
-                if data['status']==404:
-                    await message.channel.send("Account not found. Please check the username and tag.")
-                else:
-                    if data['data']['current']['tier']['name']=='Unrated':
-                        output = (
-                        "```yaml\n"
-                        f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
-                        f"Current MMR: {data['data']['current']['tier']['name']} | Games needed to get a rank: {data['data']['current']['games_needed_for_rating']}\n\n"
-                        f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n"
-                        "```")
+        #     print('valinfo')
+        #     try:
+        #         user = message.content[len('$valinfo'):].strip().replace(" ","")
+        #         name=user.split('#')
+        #         url=f"https://api.henrikdev.xyz/valorant/v3/mmr/ap/pc/{name[0]}/{name[1]}"
+        #         response=requests.get(url,headers=header)
+        #         data=response.json()
+        #         if data['status']==404:
+        #             await message.channel.send("Account not found. Please check the username and tag.")
+        #         else:
+        #             if data['data']['current']['tier']['name']=='Unrated':
+        #                 output = (
+        #                 "```yaml\n"
+        #                 f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+        #                 f"Current MMR: {data['data']['current']['tier']['name']} | Games needed to get a rank: {data['data']['current']['games_needed_for_rating']}\n\n"
+        #                 f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n"
+        #                 "```")
 
-                    else:
-                        winrate=(data['data']['seasonal'][-1]['wins']/data['data']['seasonal'][-1]['games'])*100
-                        losses=data['data']['seasonal'][-1]['games']-data['data']['seasonal'][-1]['wins']
-                        output = (
-                            "```yaml\n"
-                            f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
-                            f"Current MMR: {data['data']['current']['tier']['name']} | {data['data']['current']['rr']} RR\n\n"
-                            f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n\n"
-                            f"Leaderboard Placement: {data['data']['current']['leaderboard_placement']['rank']}\n\n"
-                            f"Win rate for this season: {round(winrate,1)}% | Played {data['data']['seasonal'][-1]['games']} games with {data['data']['seasonal'][-1]['wins']} wins and {losses} losses"
-                            "```"
-                        )
-                        print(data['data']['seasonal'][-1])
-                        print(data['data']['seasonal'][-1]['games'])
-                        print(data['data']['seasonal'][-1]['wins'])
+        #             elif data['data']['current']['leaderboard_placement'] != None:
+        #                 winrate=(data['data']['seasonal'][-1]['wins']/data['data']['seasonal'][-1]['games'])*100
+        #                 losses=data['data']['seasonal'][-1]['games']-data['data']['seasonal'][-1]['wins']
+        #                 output = (
+        #                     "```yaml\n"
+        #                     f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+        #                     f"Current MMR: {data['data']['current']['tier']['name']} | {data['data']['current']['rr']} RR\n\n"
+        #                     f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n\n"
+        #                     f"Leaderboard Placement: {data['data']['current']['leaderboard_placement']['rank']}\n\n"
+        #                     f"Win rate for this season: {round(winrate,1)}% | Played {data['data']['seasonal'][-1]['games']} games with {data['data']['seasonal'][-1]['wins']} wins and {losses} losses"
+        #                     "```"
+        #                 )
+        #             else:
+        #                 winrate=(data['data']['seasonal'][-1]['wins']/data['data']['seasonal'][-1]['games'])*100
+        #                 losses=data['data']['seasonal'][-1]['games']-data['data']['seasonal'][-1]['wins']
+        #                 output = (
+        #                     "```yaml\n"
+        #                     f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+        #                     f"Current MMR: {data['data']['current']['tier']['name']} | {data['data']['current']['rr']} RR\n\n"
+        #                     f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n\n"
+        #                     f"Win rate for this season: {round(winrate,1)}% | Played {data['data']['seasonal'][-1]['games']} games with {data['data']['seasonal'][-1]['wins']} wins and {losses} losses"
+        #                     "```"
+        #                 )
 
-                    await message.channel.send(output)
-                    if data['data']['current']['tier']['id']<data['data']['peak']['tier']['id']:
-                        await message.channel.send("WASHED ALERT")
-            except Exception as e:
-                print(e)
-                await message.channel.send(f"An Error Occured! Please enter a valid input!")
+        #             await message.channel.send(output)
+        #             if data['data']['current']['tier']['id']<data['data']['peak']['tier']['id']:
+        #                 await message.channel.send("WASHED ALERT")
+        #     except Exception as e:
+        #         print(e)
+        #         await message.channel.send(f"An Error Occured! Please enter a valid input!")
+
+        # elif message.content.startswith("$recentmatch"):
+            
 
             
 
+bot = MyBot()
+
+@bot.tree.command(name='valinfo',description='Get stats for a Valorant account.')
+async def valinfo_slash(interaction:discord.Interaction,player:str):
+    print('valinfo')
+    await interaction.response.defer()
+    try:
+        name=player.split('#')
+        url=f"https://api.henrikdev.xyz/valorant/v3/mmr/ap/pc/{name[0]}/{name[1]}"
+        response=requests.get(url,headers=header)
+        data=response.json()
+        if data['status']==404:
+            await interaction.followup.send("Account not found. Please check the username and tag.")
+        else:
+            if data['data']['current']['tier']['name']=='Unrated':
+                output = (
+                "```yaml\n"
+                f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+                f"Current MMR: {data['data']['current']['tier']['name']} | Games needed to get a rank: {data['data']['current']['games_needed_for_rating']}\n\n"
+                f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n"
+                "```")
+
+            elif data['data']['current']['leaderboard_placement'] != None:
+                winrate=(data['data']['seasonal'][-1]['wins']/data['data']['seasonal'][-1]['games'])*100
+                losses=data['data']['seasonal'][-1]['games']-data['data']['seasonal'][-1]['wins']
+                output = (
+                    "```yaml\n"
+                    f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+                    f"Current MMR: {data['data']['current']['tier']['name']} | {data['data']['current']['rr']} RR\n\n"
+                    f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n\n"
+                    f"Leaderboard Placement: {data['data']['current']['leaderboard_placement']['rank']}\n\n"
+                    f"Win rate for this season: {round(winrate,1)}% | Played {data['data']['seasonal'][-1]['games']} games with {data['data']['seasonal'][-1]['wins']} wins and {losses} losses"
+                    "```"
+                )
+            else:
+                winrate=(data['data']['seasonal'][-1]['wins']/data['data']['seasonal'][-1]['games'])*100
+                losses=data['data']['seasonal'][-1]['games']-data['data']['seasonal'][-1]['wins']
+                output = (
+                    "```yaml\n"
+                    f"Account: {data['data']['account']['name']}#{data['data']['account']['tag']}\n\n"
+                    f"Current MMR: {data['data']['current']['tier']['name']} | {data['data']['current']['rr']} RR\n\n"
+                    f"Highest Rank: {data['data']['peak']['tier']['name']} | Season: {data['data']['peak']['season']['short']}\n\n"
+                    f"Win rate for this season: {round(winrate,1)}% | Played {data['data']['seasonal'][-1]['games']} games with {data['data']['seasonal'][-1]['wins']} wins and {losses} losses"
+                    "```"
+                )
+
+            await interaction.followup.send(output)
+
+    except Exception as e:
+        print(e)
+        await interaction.followup.send(f"An Error Occured! Please enter a valid input!")
+
+@bot.tree.command(name='recentmatch' , description='View statistics of your recent match')
+async def recentmatch_slash(interaction:discord.Interaction, player:str):
+    print('recentmatch')
+    await interaction.response.defer()
+    try:
+        name=player.split('#')
+        url=f"https://api.henrikdev.xyz/valorant/v2/mmr-history/ap/pc/{name[0]}/{name[1]}"
+        mmrresponse=requests.get(url,headers=header)
+        mmrdata=mmrresponse.json()
+        if mmrdata['status']==404:
+            await interaction.followup.send("Account not found. Please check the username and tag.")
+        else:
+            url=f"https://api.henrikdev.xyz/valorant/v4/match/ap/{mmrdata['data']['history'][0]['match_id']}"
+            matchresponse=requests.get(url,headers=header)
+            matchdata=matchresponse.json()
+
+            
+
+            print(matchdata)
+            output=(f"Your most recent match statistics\n"
+            f"Map: {matchdata['data']['metadata']['map']['name']}\n"
+            f"Rank: {mmrdata['data']['history'][0]['tier']['name']} | RR gained: {mmrdata['data']['history'][0]['last_change']}\n"
+            f"K/DA: {matchdata['data']['metadata']['map']['name']}"
+            )
+            print(output)
+            await interaction.followup.send(output)
+
+    except Exception as e:
+        print('ERROR',e)
+        await interaction.followup.send('An error occurred! Please enter a valid input')
 
 
-    
-
-intents = discord.Intents.default()
-intents.message_content = True
-intents.presences = True
-
-client = MyClient(intents=intents)
-client.run(token)
+bot.run(token)
 
 
 
